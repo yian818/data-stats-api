@@ -47,14 +47,23 @@ export class DataRepository {
       records = records.filter(r => r.timestamp <= params.endTime!);
     }
 
-    if (params.sortBy) {
+    if (params.sortBy && records.length > 0) {
       const sortOrder = params.sortOrder === 'desc' ? -1 : 1;
       records.sort((a, b) => {
         const aVal = a[params.sortBy!];
         const bVal = b[params.sortBy!];
-        if (aVal < bVal) return -1 * sortOrder;
-        if (aVal > bVal) return 1 * sortOrder;
-        return 0;
+        
+        if (typeof aVal === 'number' && typeof bVal === 'number') {
+          return (aVal - bVal) * sortOrder;
+        }
+        
+        if (typeof aVal === 'string' && typeof bVal === 'string') {
+          return aVal.localeCompare(bVal) * sortOrder;
+        }
+        
+        const aStr = String(aVal);
+        const bStr = String(bVal);
+        return aStr.localeCompare(bStr) * sortOrder;
       });
     }
 
@@ -98,14 +107,23 @@ export class DataRepository {
       records = records.filter(r => r.timestamp <= params.endTime!);
     }
 
-    if (params.sortBy) {
+    if (params.sortBy && records.length > 0) {
       const sortOrder = params.sortOrder === 'desc' ? -1 : 1;
       records.sort((a, b) => {
         const aVal = a[params.sortBy!];
         const bVal = b[params.sortBy!];
-        if (aVal < bVal) return -1 * sortOrder;
-        if (aVal > bVal) return 1 * sortOrder;
-        return 0;
+        
+        if (typeof aVal === 'number' && typeof bVal === 'number') {
+          return (aVal - bVal) * sortOrder;
+        }
+        
+        if (typeof aVal === 'string' && typeof bVal === 'string') {
+          return aVal.localeCompare(bVal) * sortOrder;
+        }
+        
+        const aStr = String(aVal);
+        const bStr = String(bVal);
+        return aStr.localeCompare(bStr) * sortOrder;
       });
     }
 
@@ -179,8 +197,8 @@ export class DataRepository {
     const eventNameCounts = new Map<string, number>();
     const uniqueUsers = new Set<string>();
 
-    let minTimestamp = Infinity;
-    let maxTimestamp = -Infinity;
+    let minTimestamp: number | null = null;
+    let maxTimestamp: number | null = null;
 
     for (const record of records) {
       eventTypeDistribution.set(
@@ -195,17 +213,17 @@ export class DataRepository {
 
       uniqueUsers.add(record.userId);
 
-      if (record.timestamp < minTimestamp) {
+      if (minTimestamp === null || record.timestamp < minTimestamp) {
         minTimestamp = record.timestamp;
       }
-      if (record.timestamp > maxTimestamp) {
+      if (maxTimestamp === null || record.timestamp > maxTimestamp) {
         maxTimestamp = record.timestamp;
       }
     }
 
     const timeRange = {
-      start: minTimestamp === Infinity ? '' : new Date(minTimestamp).toISOString(),
-      end: maxTimestamp === -Infinity ? '' : new Date(maxTimestamp).toISOString(),
+      start: minTimestamp !== null ? new Date(minTimestamp).toISOString() : '',
+      end: maxTimestamp !== null ? new Date(maxTimestamp).toISOString() : '',
     };
 
     return {
