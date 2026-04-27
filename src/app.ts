@@ -2,9 +2,11 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import { requestLogger } from './middlewares/requestLogger';
-import { notFoundHandler, globalErrorHandler } from './middlewares/errorHandler';
+import { notFoundHandler, globalErrorHandler, AppError } from './middlewares/errorHandler';
+import { ErrorCode } from './types';
 import dataRoutes from './routes/dataRoutes';
 import { logger } from './utils/logger';
+import { ResponseUtil } from './utils/response';
 
 const app = express();
 
@@ -19,8 +21,21 @@ app.use(cors({
   credentials: true,
 }));
 
-// JSON解析
-app.use(express.json({ limit: '10mb' }));
+// JSON解析 - 带错误处理
+app.use((req: express.Request, res: express.Response, next: express.NextFunction) => {
+  express.json({ limit: '10mb' })(req, res, (err: any) => {
+    if (err) {
+      if (err instanceof SyntaxError) {
+        logger.warn(`[JSON Parse Error] ${err.message} - IP: ${req.ip}`);
+        const response = ResponseUtil.error('请求体JSON格式错误', ErrorCode.PARAM_ERROR);
+        return res.status(400).json(response);
+      }
+      return next(err);
+    }
+    next();
+  });
+});
+
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // 请求日志
@@ -28,12 +43,15 @@ app.use(requestLogger);
 
 // 健康检查
 app.get('/health', (req, res) => {
-  res.json({
-    success: true,
-    message: '服务运行正常',
-    timestamp: new Date().toISOString(),
-    uptime: process.uptime(),
-  });
+  const response = ResponseUtil.success(
+    {
+      uptime: process.uptime(),
+      environment: process.env.NODE_ENV || 'development',
+      timestamp: new Date().toISOString(),
+    },
+    '服务运行正常'
+  );
+  res.json(response);
 });
 
 // API路由
